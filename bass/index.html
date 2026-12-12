@@ -5,7 +5,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#efece6,#121110);--panel:light-dark(#fff,#1c1a18);--ink:light-dark(#1a1714,#f1ece4);--mute:light-dark(#6b645b,#a39b90);--line:light-dark(#dcd5ca,#2f2b27);--acc:#12a99b;--ok:#2fbf71;--bad:#e5484d}
+:root{color-scheme:light dark;--bg:light-dark(#efece6,#121110);--panel:light-dark(#fff,#1c1a18);--ink:light-dark(#1a1714,#f1ece4);--mute:light-dark(#6b645b,#a39b90);--line:light-dark(#dcd5ca,#2f2b27);--acc:#12a99b;--ok:#2fbf71;--bad:#e5484d;--warn:#e0a526}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
 main{max-width:980px;margin:0 auto;padding:16px}
@@ -20,20 +20,33 @@ button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:
 <style>
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 14px;flex-wrap:wrap}
 header h1{font-size:clamp(26px,5vw,40px);line-height:1.05;margin:0;font-weight:800}
-.prompt{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;margin-bottom:12px}
+.prompt{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;margin-bottom:10px}
 .big{font-size:clamp(72px,16vw,120px);line-height:.9;font-weight:800;letter-spacing:-.02em}
-.on{font-size:clamp(20px,4vw,28px);font-weight:600;padding-bottom:8px}
+.big.sm{font-size:clamp(48px,11vw,80px)}
+.on{font-size:clamp(20px,4vw,28px);font-weight:600;padding-bottom:6px}
 .on b{color:var(--acc)}
-.fb{min-height:28px;font-weight:600;margin:8px 0 0}
+.tline{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.tbar{flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.tbar i{display:block;height:100%;width:100%;background:var(--acc)}
+#tlim{font-size:13px;color:var(--mute);white-space:nowrap}
+.fb{min-height:26px;font-weight:600;margin:8px 0 0}
 .fb.ok{color:var(--ok)}.fb.bad{color:var(--bad)}
+.hint{min-height:22px;margin:4px 0 0;color:var(--warn);font-weight:600}
 #board{width:100%;height:auto;display:block;border-radius:10px}
 .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.picks{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:12px}
+.picks.c12{grid-template-columns:repeat(6,minmax(0,1fr))}
+.picks button{padding:0;font-size:20px;font-weight:800;min-height:52px}
+.picks button.no{opacity:.35;text-decoration:line-through}
 </style>
 <header><h1>Bass fretboard trainer</h1><button id="mic" class="pri">Start listening</button></header>
 <section aria-live="polite">
-  <div class="prompt"><div><div style="color:var(--mute)">Play</div><div class="big" id="qn">–</div></div><div class="on" id="qs">Tap <b>Start listening</b> and allow the mic</div></div>
+  <div class="prompt"><div><div style="color:var(--mute)" id="ql">Play</div><div class="big" id="qn">–</div></div><div class="on" id="qs">Tap <b>Start listening</b> and allow the mic</div></div>
+  <div class="tline" id="tline"><div class="tbar"><i id="tfill"></i></div><span id="tlim"></span></div>
   <svg id="board" role="img" aria-label="Bass fretboard"></svg>
   <p class="fb" id="fb"></p>
+  <p class="hint" id="hint"></p>
+  <div class="picks" id="picks" hidden></div>
   <div class="row"><button id="skip">Skip</button><button id="reveal">Show me</button></div>
 </section>
 
@@ -75,7 +88,7 @@ header h1{font-size:clamp(26px,5vw,40px);line-height:1.05;margin:0;font-weight:8
   <div class="stats">
     <div><b id="s-done">0</b><span>answered</span></div>
     <div><b id="s-first">–</b><span>right first try</span></div>
-    <div><b id="s-avg">–</b><span>avg time to note</span></div>
+    <div><b id="s-avg">–</b><span>avg time (last 20)</span></div>
     <div><b id="s-streak">0</b><span id="s-best">streak (best 0)</span></div>
   </div>
   <div class="sub" style="margin-top:14px">Slowest spots</div>
@@ -83,31 +96,39 @@ header h1{font-size:clamp(26px,5vw,40px);line-height:1.05;margin:0;font-weight:8
 </section>
 
 <style>
-.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px 20px}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px 20px}
 .set label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button{padding:0 12px}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
 input[type=range]{width:100%;height:44px;accent-color:var(--acc)}
-.chk{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--ink)!important;font-size:16px!important}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--ink)!important;font-size:16px!important;margin:0!important}
 .chk input{width:22px;height:22px;accent-color:var(--acc)}
 </style>
 <section>
   <h2>Settings</h2>
   <div class="set">
-    <div><label>Strings</label><div class="seg" id="o-strings"></div></div>
+    <div><label>Bass</label><div class="seg" id="o-strings"></div></div>
+    <div><label>Strings to drill (tap to turn off)</label><div class="seg" id="o-off"></div></div>
     <div><label>Notes</label><div class="seg" id="o-notes"></div></div>
     <div><label for="o-fret">Highest fret</label><select id="o-fret"></select></div>
-    <div><label for="o-hold">Hold time before it counts: <span id="v-hold"></span></label><input type="range" id="o-hold" min="60" max="500" step="10"></div>
-    <div><label for="o-gate">Noise gate: <span id="v-gate"></span></label><input type="range" id="o-gate" min="0" max="100" step="1"></div>
+    <div><label>Reverse questions (see a fret, name the note)</label><div class="seg" id="o-rev"></div></div>
+    <div><label>Show the fretboard drawing</label><div class="seg" id="o-board"></div></div>
     <div>
-      <label class="chk"><input type="checkbox" id="o-strict">Strict: exact octave on that string</label>
+      <label class="chk"><input type="checkbox" id="o-timer">Countdown timer</label>
+      <label for="o-limit">Time limit: <span id="v-limit"></span> (shrinks as you get faster)</label><input type="range" id="o-limit" min="1500" max="12000" step="100">
+    </div>
+    <div>
+      <label class="chk"><input type="checkbox" id="o-hints">Landmark hint when I'm slow</label>
       <label class="chk"><input type="checkbox" id="o-focus">Drill my slow spots more often</label>
+      <label class="chk"><input type="checkbox" id="o-strict">Strict: exact octave on that string</label>
       <label class="chk"><input type="checkbox" id="o-sound">Click on correct</label>
     </div>
+    <div><label for="o-hold">Hold time before a note counts: <span id="v-hold"></span></label><input type="range" id="o-hold" min="60" max="500" step="10"></div>
+    <div><label for="o-gate">Noise gate: <span id="v-gate"></span></label><input type="range" id="o-gate" min="0" max="100" step="1"></div>
   </div>
   <div class="row"><button id="reset">Reset stats</button></div>
-  <p class="sub" style="margin-bottom:0">Shortcuts: Space skips, R shows the answer. Use headphones off and the amp or acoustic sound near the mic. Plug-in interfaces work too.</p>
+  <p class="sub" style="margin-bottom:0">Shortcuts: Space skips, R shows the answer, A–G answer reverse questions. Put the phone near the amp or the bass body. If low notes won't register, slide the noise gate left until the green bar clears the red line when you play.</p>
 </section>
 
 </main>
@@ -117,131 +138,208 @@ const SH=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const FL=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
 const NAT=[0,2,4,5,7,9,11];
 const TUN={4:[28,33,38,43],5:[23,28,33,38,43],6:[23,28,33,38,43,48]};
+const LM=[0,3,5,7,9,12,15,17,19,21,24];
 const $=id=>document.getElementById(id);
 const pc=m=>((m%12)+12)%12;
 
-const DEF={strings:4,notes:'nat',maxFret:12,strict:false,hold:150,gate:30,focus:true,sound:true};
+const DEF={strings:4,notes:'nat',maxFret:12,strict:false,hold:150,gate:20,focus:true,sound:true,off:[],rev:0.2,board:'after',timer:true,limit:6000,hints:true};
 let S={...DEF};
 try{Object.assign(S,JSON.parse(localStorage.getItem('bft.settings')||'{}'))}catch(e){}
-const blank=()=>({done:0,first:0,streak:0,best:0,tsum:0,tn:0,combos:{}});
+if(!Array.isArray(S.off))S.off=[];
+const blank=()=>({done:0,first:0,streak:0,best:0,recent:[],combos:{}});
 let ST=blank();
 try{const s=JSON.parse(localStorage.getItem('bft.stats')||'null');if(s)ST=Object.assign(blank(),s)}catch(e){}
+if(!Array.isArray(ST.recent))ST.recent=[];
 const save=()=>{try{localStorage.setItem('bft.settings',JSON.stringify(S));localStorage.setItem('bft.stats',JSON.stringify(ST))}catch(e){}};
 
 const names=()=>S.notes==='flat'?FL:SH;
 const nm=p=>names()[p];
 const strName=open=>SH[pc(open)];
-const gateVal=()=>0.002*Math.pow(40,S.gate/100); // 0.002 .. 0.08 RMS
+const gateVal=()=>0.0015*Math.pow(50,S.gate/100);
+const tun=()=>TUN[S.strings];
+const enabled=()=>{const T=tun(),e=T.map((o,i)=>i).filter(i=>!S.off.includes(T[i]));return e.length?e:T.map((o,i)=>i)};
+const pcs=()=>S.notes==='nat'?NAT:[0,1,2,3,4,5,6,7,8,9,10,11];
+const positions=(open,p)=>{const r=[];for(let f=0;f<=S.maxFret;f++)if(pc(open+f)===p)r.push(f);return r};
+const ckey=(open,p)=>open+'-'+p;
 
 // ---------- fretboard drawing ----------
 function drawBoard(target,dots){
-  const T=TUN[S.strings],F=S.maxFret,n=T.length;
+  const T=tun(),F=S.maxFret,n=T.length;
   const W=1000,nut=48,pr=12,top=16,sp=30,H=top*2+sp*(n-1)+26,fw=(W-nut-pr)/F;
   const x=f=>f===0?nut/2:nut+(f-.5)*fw;
   const y=i=>top+sp*(n-1-i);
   let s=`<rect x="${nut}" y="0" width="${W-nut}" height="${H-22}" fill="#3b2419"/><rect x="0" y="0" width="${nut}" height="${H-22}" fill="#2a1a12"/>`;
   const midY=(top+y(0))/2;
   for(const f of [3,5,7,9,15,17,19,21]) if(f<=F) s+=`<circle cx="${x(f)}" cy="${midY}" r="7" fill="#e9e2d0" opacity=".85"/>`;
-  for(const f of [12,24]) if(f<=F){const q=(y(0)-top)/3;s+=`<circle cx="${x(f)}" cy="${top+q}" r="7" fill="#e9e2d0" opacity=".85"/><circle cx="${x(f)}" cy="${top+2*q}" r="7" fill="#e9e2d0" opacity=".85"/>`}
+  for(const f of [12,24]) if(f<=F){const q3=(y(0)-top)/3;s+=`<circle cx="${x(f)}" cy="${top+q3}" r="7" fill="#e9e2d0" opacity=".85"/><circle cx="${x(f)}" cy="${top+2*q3}" r="7" fill="#e9e2d0" opacity=".85"/>`}
   s+=`<rect x="${nut-5}" y="0" width="7" height="${H-22}" fill="#efe8d8"/>`;
   for(let f=1;f<=F;f++) s+=`<rect x="${nut+f*fw-1.5}" y="0" width="3" height="${H-22}" fill="#b9b2a6"/>`;
   T.forEach((open,i)=>{
-    const on=i===target,w=1.6+(n-1-i)*.55+(S.strings>4?0:.4);
+    const on=i===target,w=1.6+(n-1-i)*.55;
     s+=`<line x1="0" x2="${W}" y1="${y(i)}" y2="${y(i)}" stroke="${on?'#33e0cf':'#cfc9be'}" stroke-width="${on?w+2:w}"${on?' style="filter:drop-shadow(0 0 4px #33e0cf)"':''}/>`;
     s+=`<text x="${nut/2}" y="${y(i)+5}" text-anchor="middle" font-size="15" font-weight="700" fill="${on?'#33e0cf':'#e9e2d0'}" font-family="Archivo,sans-serif">${strName(open)}</text>`;
   });
   for(let f=1;f<=F;f++) if(F<=12||f%3===0||f===1) s+=`<text x="${x(f)}" y="${H-6}" text-anchor="middle" font-size="14" fill="currentColor" opacity=".6" font-family="Archivo,sans-serif">${f}</text>`;
-  (dots||[]).forEach(f=>{s+=`<circle cx="${x(f)}" cy="${y(target)}" r="13" fill="#12a99b" stroke="#fff" stroke-width="2"/><text x="${x(f)}" y="${y(target)+5}" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" font-family="Archivo,sans-serif">${f}</text>`});
+  (dots||[]).forEach(d=>{s+=`<circle cx="${x(d.f)}" cy="${y(target)}" r="13" fill="#12a99b" stroke="#fff" stroke-width="2"/><text x="${x(d.f)}" y="${y(target)+5}" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" font-family="Archivo,sans-serif">${d.l}</text>`});
   const svg=$('board');svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=s;
 }
+const showBoard=v=>{$('board').style.visibility=v?'visible':'hidden'};
 
 // ---------- questions ----------
 let q=null,prev=null,ignoreUntil=0,nextTimer=0;
-const positions=(open,p)=>{const r=[];for(let f=0;f<=S.maxFret;f++)if(pc(open+f)===p)r.push(f);return r};
-const pcs=()=>S.notes==='nat'?NAT:[0,1,2,3,4,5,6,7,8,9,10,11];
-const ckey=(open,p)=>open+'-'+p;
 
 function newQuestion(){
   clearTimeout(nextTimer);
-  const T=TUN[S.strings],pool=[];
-  T.forEach((open,i)=>pcs().forEach(p=>{
-    if(!positions(open,p).length)return;
-    if(prev&&p===prev.pc)return; // avoid same pitch twice (ringing string)
+  const T=tun(),E=enabled();
+  const rev=!stream||Math.random()<S.rev;
+  let pool=[];
+  E.forEach(i=>{const open=T[i];pcs().forEach(p=>{
+    const pos=positions(open,p);if(!pos.length)return;
     const c=ST.combos[ckey(open,p)];
-    let w=1;
-    if(S.focus) w=c?Math.max(.3,c.sum/c.n/1500)+c.miss*.6:1.6;
-    pool.push({i,open,pc:p,w});
-  }));
+    const w=S.focus?(c?Math.max(.3,c.sum/c.n/1500)+c.miss*.6:1.6):1;
+    pool.push({i,open,pc:p,pos,w});
+  })});
+  const f2=pool.filter(c=>!prev||c.pc!==prev.pc);
+  if(f2.length)pool=f2;
   let r=Math.random()*pool.reduce((a,b)=>a+b.w,0),pick=pool[0];
   for(const c of pool){r-=c.w;if(r<=0){pick=c;break}}
-  q={...pick,t0:performance.now(),missed:false,done:false};
+  q={...pick,rev,t0:performance.now(),missed:false,done:false,hinted:false,timedOut:false,limit:S.limit};
+  if(rev)q.fret=pick.pos[Math.floor(Math.random()*pick.pos.length)];
   prev=q;
-  $('qn').textContent=nm(q.pc);
-  $('qs').innerHTML=`on the <b>${strName(q.open)}</b> string`;
-  setFb('','');
-  drawBoard(q.i);
+  setFb('','');$('hint').textContent='';
+  if(rev){
+    $('ql').textContent='Name the note at';
+    $('qn').textContent=q.fret===0?'Open':'Fret '+q.fret;$('qn').className='big sm';
+    $('qs').innerHTML=`${q.fret===0?'':'on '}the <b>${strName(q.open)}</b> string`;
+    drawBoard(q.i,[{f:q.fret,l:'?'}]);showBoard(S.board!=='never');
+    renderPicks();
+  }else{
+    $('ql').textContent='Play';
+    $('qn').textContent=nm(q.pc);$('qn').className='big';
+    $('qs').innerHTML=`on the <b>${strName(q.open)}</b> string`;
+    drawBoard(q.i);showBoard(S.board==='always');
+    $('picks').hidden=true;
+  }
+  $('tfill').style.width='100%';
   ignoreUntil=performance.now()+450;
 }
+function renderPicks(){
+  const el=$('picks'),P=pcs();
+  el.className='picks'+(P.length>7?' c12':'');
+  el.innerHTML=P.map(p=>`<button data-p="${p}">${nm(p)}</button>`).join('');
+  el.hidden=false;
+}
 function setFb(t,c){const e=$('fb');e.textContent=t;e.className='fb '+c}
+const answerDots=()=>q.rev?[{f:q.fret,l:nm(q.pc)}]:q.pos.map(f=>({f,l:f}));
+const where=()=>q.rev?`That's ${nm(q.pc)}`:`Fret ${q.pos.join(' or ')}`;
 
 function record(ok,dt){
   const k=ckey(q.open,q.pc),c=ST.combos[k]||(ST.combos[k]={n:0,sum:0,miss:0});
   ST.done++;
   if(ok&&!q.missed){ST.first++;ST.streak++;ST.best=Math.max(ST.best,ST.streak)}else{ST.streak=0;c.miss++}
-  if(ok){ST.tsum+=dt;ST.tn++;c.n++;c.sum+=dt}else{c.n++;c.sum+=8000}
+  const t=ok?Math.min(dt,15000):8000;
+  c.n++;c.sum+=t;
+  if(ok){ST.recent.push(t);if(ST.recent.length>20)ST.recent.shift()}
   save();renderStats();
 }
 function correct(){
   const dt=performance.now()-q.t0;q.done=true;
+  if(S.timer&&!q.timedOut&&!q.missed){S.limit=Math.max(1500,Math.round(S.limit*.95/100)*100);showLimit();save()}
   record(true,dt);
-  drawBoard(q.i,positions(q.open,q.pc));
-  setFb(`Yes. ${nm(q.pc)} on ${strName(q.open)} is fret ${positions(q.open,q.pc).join(' or ')} · ${(dt/1000).toFixed(1)}s`,'ok');
+  drawBoard(q.i,answerDots());if(S.board!=='never')showBoard(true);
+  setFb(`Yes. ${where()} · ${(dt/1000).toFixed(1)}s`,'ok');
+  $('hint').textContent='';
   blip();
-  nextTimer=setTimeout(newQuestion,1300);
+  nextTimer=setTimeout(newQuestion,q.rev?900:1200);
+}
+function showAnswer(msg){
+  q.missed=true;
+  drawBoard(q.i,answerDots());if(S.board!=='never')showBoard(true);
+  setFb(msg,'bad');
 }
 function reveal(){
   if(!q||q.done)return;
-  q.missed=true;
-  drawBoard(q.i,positions(q.open,q.pc));
-  setFb(`It's fret ${positions(q.open,q.pc).join(' or ')}. Play it to move on.`,'bad');
+  if(q.rev){q.done=true;showAnswer(where()+'.');record(false);nextTimer=setTimeout(newQuestion,1800)}
+  else showAnswer(`${where()}. Play it to move on.`);
+}
+function timeout(){
+  q.timedOut=true;
+  S.limit=Math.min(12000,Math.round(S.limit*1.1/100)*100);showLimit();save();
+  if(q.rev){q.done=true;showAnswer(`Time. ${where()}.`);record(false);nextTimer=setTimeout(newQuestion,1800)}
+  else showAnswer(`Time. ${where()}. Play it to move on.`);
 }
 function skip(){
-  if(!q){newQuestion();return}
-  if(!q.done){q.missed=true;q.done=true;record(false,0)}
-  newQuestion();
+  if(!q||q.done){newQuestion();return}
+  q.missed=true;q.done=true;record(false);newQuestion();
 }
 function onStable(midi){
-  if(!q||q.done||performance.now()<ignoreUntil)return;
+  if(!q||q.done||q.rev||performance.now()<ignoreUntil)return;
   const pcOk=pc(midi)===q.pc;
-  const octOk=!S.strict||positions(q.open,q.pc).some(f=>q.open+f===midi);
+  const octOk=!S.strict||q.pos.some(f=>q.open+f===midi);
   if(pcOk&&octOk){correct();return}
   q.missed=true;
-  setFb(pcOk?`Right note, wrong octave for the ${strName(q.open)} string. Try again.`:`Heard ${nm(pc(midi))}. Try again.`,'bad');
+  setFb(pcOk?`Right note, wrong octave for the ${strName(q.open)} string.`:`Heard ${nm(pc(midi))}. Try again.`,'bad');
 }
+function pickNote(p){
+  if(!q||q.done||!q.rev)return;
+  if(p===q.pc){correct();return}
+  q.missed=true;
+  const b=$('picks').querySelector(`[data-p="${p}"]`);if(b)b.classList.add('no');
+  setFb(`Not ${nm(p)}.`,'bad');
+}
+function showHint(){
+  const targets=q.rev?[q.fret]:q.pos;
+  let best=null;
+  for(const t of targets)for(const l of LM){
+    if(l>S.maxFret||l===t)continue;
+    const acc=S.notes==='nat'&&!NAT.includes(pc(q.open+l))?.6:0;
+    const d=Math.abs(l-t)+acc;
+    if(!best||d<best.d)best={d,l};
+  }
+  if(!best)return;
+  const l=best.l,n=nm(pc(q.open+l));
+  $('hint').textContent=l===0?`Hint: the open string is ${n}`:`Hint: fret ${l} on this string is ${n}`;
+}
+setInterval(()=>{
+  if(!q||q.done)return;
+  const el=performance.now()-q.t0;
+  if(S.timer)$('tfill').style.width=Math.max(0,100-el/q.limit*100)+'%';
+  const hintAt=S.timer?q.limit*.5:4000;
+  if(S.hints&&!q.hinted&&!q.missed&&el>hintAt){q.hinted=true;showHint()}
+  if(S.timer&&!q.timedOut&&el>q.limit)timeout();
+},50);
 
 // ---------- stats ----------
 function renderStats(){
   $('s-done').textContent=ST.done;
   $('s-first').textContent=ST.done?Math.round(ST.first/ST.done*100)+'%':'–';
-  $('s-avg').textContent=ST.tn?(ST.tsum/ST.tn/1000).toFixed(1)+'s':'–';
+  $('s-avg').textContent=ST.recent.length?(ST.recent.reduce((a,b)=>a+b,0)/ST.recent.length/1000).toFixed(1)+'s':'–';
   $('s-streak').textContent=ST.streak;
   $('s-best').textContent=`streak (best ${ST.best})`;
-  const list=Object.entries(ST.combos).filter(([k])=>{const o=+k.split('-')[0];return TUN[S.strings].includes(o)})
+  const opens=tun();
+  const list=Object.entries(ST.combos).filter(([k])=>opens.includes(+k.split('-')[0]))
     .map(([k,c])=>{const[o,p]=k.split('-').map(Number);return{o,p,avg:c.sum/c.n,miss:c.miss}})
     .sort((a,b)=>b.avg-a.avg).slice(0,6);
   $('weak').innerHTML=list.length?list.map(c=>`<span>${nm(c.p)} on ${strName(c.o)} · ${(c.avg/1000).toFixed(1)}s${c.miss?` · ${c.miss}✗`:''}</span>`).join(''):'<span>Play a few to see them</span>';
 }
 
-// ---------- audio / pitch detection (YIN) ----------
-let ac,an,stream,raw,raf=0,lastT=0,st={key:null,since:0,fired:false};
-const D=4;
+// ---------- audio / pitch detection ----------
+// Chain: highpass 30 Hz -> two lowpass 900 Hz -> analyser (8192). Decimate x8 (~6 kHz), YIN with
+// a ~135 ms window (5+ periods of low B), octave-up correction for weak fundamentals,
+// gate hysteresis, and a majority vote so a few bad frames don't reset the hold.
+let ac,an,stream,raw,raf=0,lastT=0,hist=[],firedKey=null,lastVoice=0,active=false;
+const D=8;
 function yin(x,sr){
   const N=x.length,tMax=Math.min(Math.floor(sr/28),N>>1),tMin=Math.max(2,Math.floor(sr/700)),W=N-tMax;
   const c=new Float32Array(tMax+1);let run=0;c[0]=1;
   for(let t=1;t<=tMax;t++){let s=0;for(let j=0;j<W;j++){const v=x[j]-x[j+t];s+=v*v}run+=s;c[t]=run?s*t/run:1}
   let tau=-1;
-  for(let t=tMin;t<=tMax;t++)if(c[t]<.15){while(t<tMax&&c[t+1]<c[t])t++;tau=t;break}
-  if(tau<0){let m=1;for(let t=tMin;t<=tMax;t++)if(c[t]<m){m=c[t];tau=t}if(m>.3)return null}
+  for(let t=tMin;t<=tMax;t++)if(c[t]<.2){while(t<tMax&&c[t+1]<c[t])t++;tau=t;break}
+  if(tau<0){let m=1;for(let t=tMin;t<=tMax;t++)if(c[t]<m){m=c[t];tau=t}if(m>.35)return null}
+  if(c[tau]>.04){
+    const t2=tau*2;
+    if(t2+2<=tMax){let m2=t2;for(let t=t2-2;t<=t2+2;t++)if(c[t]<c[m2])m2=t;if(c[m2]<c[tau]*.5)tau=m2}
+  }
   let bt=tau;
   if(tau>1&&tau<tMax){const a=c[tau-1],b=c[tau],g=c[tau+1],den=a+g-2*b;if(den)bt=tau+(a-g)/(2*den)}
   return sr/bt;
@@ -258,18 +356,32 @@ function tick(){
   an.getFloatTimeDomainData(raw);
   let rms=0,mean=0;for(let i=0;i<raw.length;i++){rms+=raw[i]*raw[i];mean+=raw[i]}
   rms=Math.sqrt(rms/raw.length);mean/=raw.length;
-  const g=gateVal(),scale=v=>Math.min(100,Math.log(v/0.001)/Math.log(150)*100);
-  $('lvl').style.width=Math.max(0,scale(rms))+'%';$('gatem').style.left=scale(g)+'%';
-  if(rms<g){showDet(null);st.key=null;return}
-  const x=new Float32Array(raw.length/D);
-  for(let i=0;i<x.length;i++){let s=0;for(let k=0;k<D;k++)s+=raw[i*D+k];x[i]=s/D-mean}
-  const f=yin(x,ac.sampleRate/D);
-  if(!f||f<28||f>700){showDet(null);st.key=null;return}
+  const g=gateVal(),scale=v=>Math.min(100,Math.max(0,Math.log(v/0.0008)/Math.log(200)*100));
+  $('lvl').style.width=scale(rms)+'%';$('gatem').style.left=scale(g)+'%';
+  active=rms>(active?g*.5:g);
+  let f=null;
+  if(active){
+    const x=new Float32Array(raw.length/D);
+    for(let i=0;i<x.length;i++){let s=0;for(let k=0;k<D;k++)s+=raw[i*D+k];x[i]=s/D-mean}
+    f=yin(x,ac.sampleRate/D);
+    if(f&&(f<28||f>700))f=null;
+  }
+  if(!f){if(now-lastVoice>150){hist=[];firedKey=null;showDet(null)}return}
+  lastVoice=now;
   const mf=69+12*Math.log2(f/440),midi=Math.round(mf);
   showDet(midi,Math.round((mf-midi)*100),f);
   const key=S.strict?midi:pc(midi);
-  if(key!==st.key){st.key=key;st.since=now;st.fired=false}
-  else if(!st.fired&&now-st.since>=S.hold){st.fired=true;onStable(midi)}
+  hist.push({t:now,k:key,m:midi});
+  while(hist.length&&now-hist[0].t>S.hold+90)hist.shift();
+  if(hist.length>=3&&now-hist[0].t>=S.hold*.75){
+    const cnt={};let best=null;
+    for(const h of hist){cnt[h.k]=(cnt[h.k]||0)+1;if(!best||cnt[h.k]>cnt[best.k])best=h}
+    if(cnt[best.k]/hist.length>=.7&&best.k!==firedKey){
+      firedKey=best.k;
+      let m=best.m;for(const h of hist)if(h.k===best.k)m=h.m;
+      onStable(m);
+    }
+  }
 }
 function blip(){
   if(!S.sound||!ac)return;
@@ -284,15 +396,19 @@ async function toggleMic(){
     stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
   }catch(e){
     stream=null;
-    setFb(e.message==='nomd'?'This browser blocks the mic here. Open the file in Chrome on a computer, or from an https:// address.':'Mic access was refused. Allow the microphone for this page and try again.','bad');
+    setFb(e.message==='nomd'?'This browser blocks the mic here. Reverse questions still work: tap Skip to start.':'Mic access was refused. Allow the microphone and try again, or tap Skip for reverse questions only.','bad');
     return;
   }
   ac=new (window.AudioContext||window.webkitAudioContext)();await ac.resume();
-  an=ac.createAnalyser();an.fftSize=4096;raw=new Float32Array(an.fftSize);
-  ac.createMediaStreamSource(stream).connect(an);
+  const src=ac.createMediaStreamSource(stream);
+  const hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=30;
+  const lp1=ac.createBiquadFilter();lp1.type='lowpass';lp1.frequency.value=900;
+  const lp2=ac.createBiquadFilter();lp2.type='lowpass';lp2.frequency.value=900;
+  an=ac.createAnalyser();an.fftSize=8192;raw=new Float32Array(an.fftSize);
+  src.connect(hp);hp.connect(lp1);lp1.connect(lp2);lp2.connect(an);
   $('mic').textContent='Stop listening';
   tick();
-  if(!q||q.done)newQuestion();
+  if(!q||q.done||q.rev)newQuestion();
 }
 function stop(){
   cancelAnimationFrame(raf);
@@ -309,17 +425,36 @@ function seg(id,opts,keyName){
   el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
     S[keyName]=isNaN(+b.dataset.v)?b.dataset.v:+b.dataset.v;paint();save();changed()});
 }
-function changed(){prev=null;renderStats();if(q&&!q.done)newQuestion();else drawBoard(q?q.i:-1)}
+function paintOff(){
+  const T=tun(),E=enabled();
+  $('o-off').innerHTML=T.map((o,i)=>`<button data-o="${o}" aria-pressed="${E.includes(i)}">${strName(o)}</button>`).join('');
+}
+$('o-off').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  const o=+b.dataset.o,T=tun();
+  if(S.off.includes(o))S.off=S.off.filter(v=>v!==o);
+  else if(enabled().length>1)S.off.push(o);
+  S.off=S.off.filter(v=>T.includes(v));
+  paintOff();save();changed();
+});
+function changed(){
+  paintOff();prev=null;renderStats();
+  $('tline').style.display=S.timer?'flex':'none';
+  if(q&&!q.done)newQuestion();else drawBoard(q?q.i:-1);
+}
+function showLimit(){$('v-limit').textContent=(S.limit/1000).toFixed(1)+'s';$('tlim').textContent=(S.limit/1000).toFixed(1)+'s';$('o-limit').value=S.limit}
 seg('o-strings',[[4,'4 · EADG'],[5,'5 · BEADG'],[6,'6 · BEADGC']],'strings');
 seg('o-notes',[['nat','Naturals'],['sharp','All (♯)'],['flat','All (♭)']],'notes');
+seg('o-rev',[[0,'Off'],[0.2,'Some'],[0.5,'Half'],[1,'Only']],'rev');
+seg('o-board',[['always','Always'],['after','After answering'],['never','Never']],'board');
 const fs=$('o-fret');fs.innerHTML=[5,7,9,12,15,17,20,21,24].map(f=>`<option value="${f}">${f}</option>`).join('');
 fs.value=S.maxFret;fs.onchange=()=>{S.maxFret=+fs.value;save();changed()};
-const hold=$('o-hold'),gate=$('o-gate');
+const hold=$('o-hold'),gate=$('o-gate'),lim=$('o-limit');
 const showVals=()=>{$('v-hold').textContent=S.hold+' ms';$('v-gate').textContent=S.gate<34?'sensitive':S.gate<67?'medium':'only loud notes'};
-hold.value=S.hold;gate.value=S.gate;showVals();
+hold.value=S.hold;gate.value=S.gate;showVals();showLimit();
 hold.oninput=()=>{S.hold=+hold.value;showVals();save()};
 gate.oninput=()=>{S.gate=+gate.value;showVals();save()};
-for(const k of ['strict','focus','sound']){const c=$('o-'+k);c.checked=S[k];c.onchange=()=>{S[k]=c.checked;save()}}
+lim.oninput=()=>{S.limit=+lim.value;if(q)q.limit=S.limit;showLimit();save()};
+for(const k of ['strict','focus','sound','timer','hints']){const c=$('o-'+k);c.checked=S[k];c.onchange=()=>{S[k]=c.checked;save();if(k==='timer')changed()}}
 let armed=0;
 $('reset').onclick=()=>{const b=$('reset');
   if(Date.now()-armed<3000){ST=blank();save();renderStats();b.textContent='Reset stats';armed=0}
@@ -328,13 +463,16 @@ $('reset').onclick=()=>{const b=$('reset');
 $('mic').onclick=toggleMic;
 $('skip').onclick=skip;
 $('reveal').onclick=reveal;
+$('picks').addEventListener('click',e=>{const b=e.target.closest('button');if(b)pickNote(+b.dataset.p)});
 document.addEventListener('keydown',e=>{
   if(e.target.matches('input,select'))return;
   if(e.code==='Space'){e.preventDefault();skip()}
   else if(e.key==='r'||e.key==='R')reveal();
+  else if(/^[a-g]$/i.test(e.key)&&q&&q.rev){const p={C:0,D:2,E:4,F:5,G:7,A:9,B:11}[e.key.toUpperCase()];pickNote(p)}
 });
 
-drawBoard(-1);renderStats();
+paintOff();$('tline').style.display=S.timer?'flex':'none';
+drawBoard(-1);showBoard(S.board!=='never');renderStats();
 }
 </script>
 </body></html>
